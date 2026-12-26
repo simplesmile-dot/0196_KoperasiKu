@@ -21,6 +21,8 @@ data class AngsuranUiState(
     val totalPages: Int = 1,
     val search: String = "",
     val statusFilter: String = "menunggu_verifikasi",
+    val jatuhTempoMulai: String = "",
+    val jatuhTempoSelesai: String = "",
     val localProofFile: File? = null,
     val errorMessage: String? = null,
     val infoMessage: String? = null,
@@ -37,6 +39,8 @@ class AngsuranViewModel(private val repo: KoperasiRepository) : ViewModel() {
             repo.getAngsuranList(
                 search = _uiState.value.search,
                 status = _uiState.value.statusFilter,
+                jatuhTempoMulai = _uiState.value.jatuhTempoMulai,
+                jatuhTempoSelesai = _uiState.value.jatuhTempoSelesai,
                 page = page
             ).onSuccess { paged ->
                 _uiState.update {
@@ -62,9 +66,31 @@ class AngsuranViewModel(private val repo: KoperasiRepository) : ViewModel() {
         }
     }
 
-    fun updateSearchAndStatus(search: String, status: String) {
-        _uiState.update { it.copy(search = search, statusFilter = status, page = 1) }
+    fun updateFilters(
+        search: String,
+        status: String,
+        jatuhTempoMulai: String,
+        jatuhTempoSelesai: String
+    ) {
+        _uiState.update {
+            it.copy(
+                search = search,
+                statusFilter = status,
+                jatuhTempoMulai = jatuhTempoMulai,
+                jatuhTempoSelesai = jatuhTempoSelesai,
+                page = 1
+            )
+        }
         loadVerifikasiList(1)
+    }
+
+    fun updateSearchAndStatus(search: String, status: String) {
+        updateFilters(
+            search = search,
+            status = status,
+            jatuhTempoMulai = _uiState.value.jatuhTempoMulai,
+            jatuhTempoSelesai = _uiState.value.jatuhTempoSelesai
+        )
     }
 
     fun onPickProofUri(uri: Uri) {
