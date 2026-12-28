@@ -19,6 +19,8 @@ data class PinjamanUiState(
     val items: List<PinjamanDto> = emptyList(),
     val selectedPinjaman: PinjamanDto? = null,
     val totalSaldoAnggota: Double = 0.0,
+    val isPlafonLoaded: Boolean = false,
+    val prosesAnggotaSaldo: Double? = null,
     val page: Int = 1,
     val totalPages: Int = 1,
     val search: String = "",
@@ -62,7 +64,7 @@ class PinjamanViewModel(private val repo: KoperasiRepository) : ViewModel() {
         viewModelScope.launch {
             repo.getSaldoSimpanan().onSuccess { list ->
                 val total = list.sumOf { it.saldo }
-                _uiState.update { it.copy(totalSaldoAnggota = total) }
+                _uiState.update { it.copy(totalSaldoAnggota = total, isPlafonLoaded = true) }
             }
         }
     }
@@ -73,6 +75,26 @@ class PinjamanViewModel(private val repo: KoperasiRepository) : ViewModel() {
             repo.getPinjamanDetail(id)
                 .onSuccess { detail -> _uiState.update { it.copy(isLoading = false, selectedPinjaman = detail) } }
                 .onFailure { err -> _uiState.update { it.copy(isLoading = false, errorMessage = err.message) } }
+        }
+    }
+
+    fun loadDetailWithAnggotaSaldo(id: Int) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true, errorMessage = null, prosesAnggotaSaldo = null) }
+            repo.getPinjamanDetail(id)
+                .onSuccess { detail ->
+                    val saldo = repo.getSaldoSimpanan(detail.anggota_id).getOrNull()?.sumOf { it.saldo }
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            selectedPinjaman = detail,
+                            prosesAnggotaSaldo = saldo
+                        )
+                    }
+                }
+                .onFailure { err ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = err.message) }
+                }
         }
     }
 
@@ -103,7 +125,7 @@ class PinjamanViewModel(private val repo: KoperasiRepository) : ViewModel() {
 
         if (jumlah == null || jumlah <= 0.0) {
             errors["jumlah"] = "Jumlah pinjaman harus lebih dari 0"
-        } else if (_uiState.value.totalSaldoAnggota > 0.0 && jumlah > plafon) {
+        } else if (_uiState.value.isPlafonLoaded && jumlah > plafon) {
             errors["jumlah"] = "Melebihi batas plafon (${FinanceCalculator.formatRupiah(plafon)})"
         }
 
